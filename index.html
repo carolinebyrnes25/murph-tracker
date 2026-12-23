@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Murph Tracker</title>
+<!-- Home-screen / PWA icon: Murph mark on a faded American flag -->
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Murph">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a1633">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- Sign-in overlay (shown when signed out) -->
+<div class="auth-overlay" id="auth-overlay" hidden>
+  <div class="auth-card">
+    <div class="kicker">Murph Tracker</div>
+    <h2 id="auth-title">Sign in</h2>
+    <p class="auth-msg" id="auth-msg">Sign in with your Google account to sync your workouts. No password needed.</p>
+    <button id="auth-send">Continue with Google</button>
+    <div class="auth-note" id="auth-note"></div>
+  </div>
+</div>
+
+<div class="topbar" id="topbar">
+  <button class="menu-btn" id="menu-btn" aria-label="Open menu">☰</button>
+  <div class="topbar-title" id="topbar-title">Workout</div>
+  <span class="topbar-spacer"></span>
+</div>
+
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<nav class="drawer" id="drawer" aria-label="Sections">
+  <div class="drawer-head"><div class="kicker">Murph Tracker</div></div>
+  <ul class="nav">
+    <li><button class="nav-item active" data-view="workout" data-title="Workout">Workout</button></li>
+    <li><button class="nav-item" data-view="supps" data-title="Daily supplements">Daily supplements</button></li>
+    <li><button class="nav-item" data-view="history" data-title="Workout history">Workout history</button></li>
+    <li><button class="nav-item" data-view="progress" data-title="Progress tracker">Progress tracker</button></li>
+    <li><button class="nav-item" data-view="inputs" data-title="Inputs">Inputs</button></li>
+  </ul>
+  <p class="nav-lock-note" id="nav-lock-note" hidden>🔒 Finish your setup on <b>Inputs</b> to unlock the rest — your plan is built from those answers.</p>
+  <div class="drawer-foot">
+    <div>Signed in as <b id="who"></b></div>
+    <button class="mini" id="signout">Sign out</button>
+  </div>
+</nav>
+
+<div class="wrap">
+  <!-- HOME: today's workout -->
+  <section class="view" id="view-workout">
+    <div class="recovery-card" id="recovery-card" hidden>
+      <div class="rec-kicker">🛌 Recovery recommended</div>
+      <p id="rec-msg"></p>
+      <div class="rec-actions">
+        <button class="complete" id="rec-rest">Take a rest day</button>
+        <button class="mini" id="rec-proceed">Do the workout anyway</button>
+      </div>
+    </div>
+    <header>
+      <div class="kicker">Murph Tracker</div>
+      <h1 id="title">Loading…</h1>
+      <div class="progress-meta"><span id="prog-left">—</span><span id="prog-right"></span></div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="pace-line" id="pace-line" hidden></div>
+    </header>
+
+    <div id="banner-slot"></div>
+
+    <div class="next" id="next-card"></div>
+
+    <div class="log-box">
+      <h2>Log this session</h2>
+      <p class="hint">Tap how hard it felt, add a note if anything's worth flagging, then mark it done.</p>
+      <div class="diff-label"><span>Easy</span><span>Difficulty</span><span>Brutal</span></div>
+      <div class="diff" id="diff"></div>
+      <div class="wt-block" id="wt-block"></div>
+      <textarea id="notes" placeholder="Optional — e.g. 'left knee twinged on lunges' or 'runs felt easier'"></textarea>
+      <button class="complete" id="complete" disabled>Mark complete</button>
+      <div class="miss" id="miss"></div>
+    </div>
+
+    <div class="coach-note" id="coach-note" hidden></div>
+  </section>
+
+  <!-- DAILY SUPPLEMENTS -->
+  <section class="view" id="view-supps" hidden>
+    <div class="supp-card">
+      <h2>Daily supplements</h2>
+      <p class="today" id="supp-today">Today</p>
+      <p class="ms-sub" id="supp-hint">Forgot to log one? Tap any day in the strip below to fill it in.</p>
+      <div class="supp-row">
+        <span class="lab">Protein</span>
+        <button class="protein-toggle" id="protein-btn">Tap when you've had a shake (48g)</button>
+      </div>
+      <div class="supp-caption" id="protein-caption"></div>
+      <div class="supp-row">
+        <span class="lab">Creatine</span>
+        <button class="creatine-toggle" id="creatine-btn">Tap when taken (5g)</button>
+      </div>
+      <div class="supp-strip" id="supp-strip"></div>
+    </div>
+  </section>
+
+  <!-- WORKOUT HISTORY -->
+  <section class="view" id="view-history" hidden>
+    <div class="hist-head">
+      <h2>Workout history</h2>
+      <div class="actions">
+        <button class="mini" id="copy">Copy log</button>
+        <button class="mini" id="undo">Undo last</button>
+        <button class="mini danger" id="reset">Reset</button>
+      </div>
+    </div>
+    <div class="hist" id="hist"></div>
+    <div class="copy-panel" id="copy-panel">
+      <div class="cmsg" id="cmsg"></div>
+      <textarea id="copy-text" readonly></textarea>
+    </div>
+  </section>
+
+  <!-- INPUTS (goal + notifications) -->
+  <section class="view" id="view-inputs" hidden>
+    <h2 class="view-title">Inputs</h2>
+    <div class="supp-card">
+      <p class="rem-lead" id="goal-intro" hidden>👋 <b>Welcome.</b> Tell us about you and your goal — the app builds your plan, coaching, and reminders around them. <b>All five are needed before you start</b>, so your plan is right from day one.</p>
+      <h2>You &amp; your goal</h2>
+      <div class="rem-field">
+        <label class="rem-label" for="name-in">Your name</label>
+        <div class="protein-input">
+          <input type="text" id="name-in" maxlength="40" placeholder="what should we call you?" autocomplete="given-name">
+        </div>
+      </div>
+      <div class="rem-field">
+        <label class="rem-label">Gender <span class="rem-hint">(sets your weighted-vest load)</span></label>
+        <div class="rem-days" id="gender-pills"></div>
+        <div class="rem-days-summary" id="vest-hint"></div>
+      </div>
+      <div class="rem-field">
+        <label class="rem-label" for="murph-date-in">Murph-ready by</label>
+        <input type="date" id="murph-date-in">
+      </div>
+      <div class="rem-field">
+        <label class="rem-label">Days per week you'll train</label>
+        <div class="rem-days" id="dpw-pills"></div>
+        <div class="supp-caption" id="pace-readout"></div>
+      </div>
+      <div class="rem-field">
+        <label class="rem-label" for="weight-in">Your weight <span class="rem-hint">(sets your daily protein target)</span></label>
+        <div class="protein-input">
+          <input type="number" id="weight-in" inputmode="numeric" placeholder="lb" min="50" max="600">
+          <button id="goal-save">Save</button>
+        </div>
+        <div class="rem-days-summary" id="protein-hint"></div>
+      </div>
+      <div class="bf-msg" id="goal-msg"></div>
+    </div>
+    <div class="supp-card">
+      <h2>Notifications</h2>
+      <p class="rem-lead">Get a push nudge to train — on the days and time <em>you</em> choose.</p>
+      <button class="complete" id="rem-toggle">Turn on reminders</button>
+      <div class="rem-status" id="rem-status"></div>
+      <div id="rem-prefs" hidden>
+        <div class="rem-field">
+          <label class="rem-label">Remind me on <span class="rem-hint">(tap to toggle · green = on)</span></label>
+          <div class="rem-days" id="rem-days"></div>
+          <div class="rem-days-summary" id="rem-days-summary"></div>
+        </div>
+        <div class="rem-field">
+          <label class="rem-label">At</label>
+          <input type="time" id="rem-time" step="1800" value="07:00">
+        </div>
+        <button class="mini" id="rem-save">Save schedule</button>
+        <span class="rem-savemsg" id="rem-savemsg"></span>
+      </div>
+      <p class="rem-note">📱 <b>On iPhone:</b> first add this app to your Home Screen (Share → Add to Home Screen) and open it from that icon — Apple only allows notifications for installed web apps.</p>
+    </div>
+  </section>
+
+  <!-- PROGRESS TRACKER -->
+  <section class="view" id="view-progress" hidden>
+    <h2 class="view-title">Progress tracker</h2>
+
+    <div class="supp-card">
+      <div id="murph-countdown"></div>
+      <div id="phase-bar"></div>
+    </div>
+
+    <div class="supp-card">
+      <h2>Benchmark tests</h2>
+      <p class="ms-sub">Test your max reps + mile time now and then — see how close you are to Murph, and watch it climb.</p>
+      <div id="bench-readiness"></div>
+      <div class="lift-sel" id="bench-controls"></div>
+      <div id="bench-chart"></div>
+      <button class="mini" id="bench-log-btn">＋ Log a test</button>
+      <div id="bench-form" hidden>
+        <div class="bench-fields">
+          <label>Date <input type="date" id="bf-date"></label>
+          <label>Pull-ups <input type="number" id="bf-pull" min="0" max="500" inputmode="numeric" placeholder="max"></label>
+          <label>Push-ups <input type="number" id="bf-push" min="0" max="1000" inputmode="numeric" placeholder="max"></label>
+          <label>Air squats <input type="number" id="bf-squat" min="0" max="1000" inputmode="numeric" placeholder="max"></label>
+          <label>1-mile time <input type="text" id="bf-mile" inputmode="numeric" maxlength="5" placeholder="8:30"></label>
+        </div>
+        <div class="bench-actions">
+          <button class="complete" id="bf-save">Save test</button>
+          <button class="mini" id="bf-cancel">Cancel</button>
+        </div>
+        <div class="bf-msg" id="bf-msg"></div>
+      </div>
+    </div>
+
+    <div class="supp-card">
+      <h2>Milestones</h2>
+      <p class="ms-sub">The road to Murph: <b>1-mi run · 100 pull-ups · 200 push-ups · 300 squats · 1-mi run</b>, then the <span id="vest-inline">20</span>-lb vest. Each tier is a bigger fraction of those targets. They tick themselves as your workouts and benchmark tests reach the numbers — and you can tap any of them to set it by hand.</p>
+      <div id="milestones"></div>
+    </div>
+
+    <div class="supp-card">
+      <h2>Consistency</h2>
+      <p class="ms-sub">One bar per week — how many sessions you logged. Each label is the <b>Sunday that week began</b> (so “7/12” = the week of Sun Jul 12). Showing the last 8 weeks; consistency beats intensity, so the aim is a steady row, not one tall bar.</p>
+      <div id="consistency-stats"></div>
+      <div id="weekly-chart"></div>
+    </div>
+
+    <div class="supp-card">
+      <h2>Effort trend</h2>
+      <p class="ms-sub">The <b>difficulty you rated each session</b> (1–10) when you logged it, in order — nothing is calculated or inferred. The dashed line is your average across every session. Drifting <b>down</b> over time at the same workload means it's getting easier: that's fitness.</p>
+      <div id="difficulty-chart"></div>
+    </div>
+
+    <div class="supp-card">
+      <h2>Strength</h2>
+      <div class="lift-sel" id="strength-controls"></div>
+      <div id="strength-chart"></div>
+    </div>
+  </section>
+
+  <footer>Your progress syncs to your account.</footer>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
